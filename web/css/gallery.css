@@ -1,0 +1,24 @@
+/* gallery.css — layout for the gallery page only (not used by the plugin). */
+html, body { margin: 0; min-height: 100%; }
+.g-main .jt-section { margin-top: 6px; }
+body { padding: 24px; box-sizing: border-box; }
+
+.g-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 24px; }
+.g-brand { font: 700 26px/1 var(--font-print); letter-spacing: 0.12em; color: var(--print); }
+.g-brand span { color: var(--tab); }
+.g-brand small { display: block; margin-top: 6px; font-size: 10px; font-weight: 500; letter-spacing: 0.18em; color: var(--print-dim); text-transform: uppercase; }
+
+.g-main { display: grid; gap: 20px; max-width: 1240px; }
+.g-samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(520px, 1fr)); gap: 20px; }
+.g-col { display: flex; flex-direction: column; gap: 14px; }
+.g-env-row { align-items: center; }
+.g-env { width: 220px; height: 110px; align-self: center; }
+.g-leds { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.g-leds jt-led { margin: 0 4px; }
+
+.g-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.g-swatch { display: grid; gap: 4px; }
+.g-swatch div { height: 34px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(255,255,255,0.08); }
+.g-swatch code { font: 10px var(--font-lcd); color: var(--print-dim); }
+.g-note { color: var(--print-dim); font-size: 12px; margin: 16px 0 0; }
+.g-btn { margin-left: 8px; font: 11px var(--font-print); color: var(--print); background: #2b2c30; border: 1px solid #3a3b40; border-radius: 3px; padding: 4px 10px; cursor: pointer; }

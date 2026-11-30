@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<!-- ============================================================================
+     gallery.html — Phase 1 component gallery (browser only, mock backend).
+     Every control in every state, plus three sample sections built from real
+     params, so the look can be judged before any full layout exists.
+     Open with ?log to see gestures and coalesced sends in the console.
+     ============================================================================ -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JT-8000 — component gallery</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/gallery.css">
+  <script type="module" src="js/components/index.js"></script>
+  <script type="module" src="js/gallery.js"></script>
+</head>
+<body class="jt-panel">
+  <header class="g-head">
+    <div class="g-brand">JT<span>-</span>8000 <small>component gallery · v2 · <a href="panel.html" style="color:var(--value)">panel preview</a></small></div>
+    <jt-lcd wave="osc1.wave" detune="osc1.supersaw_detune" patch="A11 Init Patch" style="width:300px;height:90px"></jt-lcd>
+  </header>
+
+  <main class="g-main">
+
+    <!-- Sample sections: real params, how a panel area will feel -->
+    <div class="g-samples">
+      <section class="jt-section">
+        <h2>Oscillator 1</h2>
+        <div class="jt-row">
+          <jt-combo param="osc1.wave" width="84"></jt-combo>
+          <jt-switch param="osc1.pitch_offset" mode="cycle" label="RANGE"></jt-switch>
+          <jt-knob param="osc1.fine_tune" size="m"></jt-knob>
+          <jt-knob param="osc1.detune" size="m"></jt-knob>
+          <jt-knob param="osc1.supersaw_detune" size="m" label="SS DETUNE"></jt-knob>
+          <jt-knob param="osc1.supersaw_mix" size="m"></jt-knob>
+        </div>
+      </section>
+
+      <section class="jt-section">
+        <h2>Filter</h2>
+        <div class="jt-row">
+          <jt-knob param="filter.cutoff" size="l"></jt-knob>
+          <jt-knob param="filter.resonance" size="l"></jt-knob>
+          <jt-knob param="filter.env_amount" size="m"></jt-knob>
+          <jt-knob param="filter.key_track" size="m"></jt-knob>
+          <div class="g-col">
+            <jt-combo param="filter.mode" width="92"></jt-combo>
+            <jt-combo param="filter.va_type" width="92"></jt-combo>
+          </div>
+        </div>
+      </section>
+
+      <section class="jt-section">
+        <h2>Amp Envelope</h2>
+        <div class="jt-row g-env-row">
+          <jt-fader param="env_amp.attack"></jt-fader>
+          <jt-fader param="env_amp.decay"></jt-fader>
+          <jt-fader param="env_amp.sustain"></jt-fader>
+          <jt-fader param="env_amp.release"></jt-fader>
+          <jt-env prefix="env_amp" class="g-env"></jt-env>
+        </div>
+      </section>
+
+      <section class="jt-section">
+        <h2>LFO 1</h2>
+        <div class="jt-row">
+          <jt-switch param="lfo1.waveform" mode="cycle"></jt-switch>
+          <jt-knob param="lfo1.freq" size="m"></jt-knob>
+          <jt-knob param="lfo1.depth" size="m"></jt-knob>
+          <jt-knob param="lfo1.delay" size="m"></jt-knob>
+          <jt-switch param="mix.osc_sync" label="OSC SYNC"></jt-switch>
+        </div>
+      </section>
+    </div>
+
+    <!-- Every component, every state -->
+    <section class="jt-section">
+      <h2>Knobs — sizes and states</h2>
+      <div class="jt-row">
+        <jt-knob param="filter.cutoff" size="l" label="LARGE"></jt-knob>
+        <jt-knob param="filter.resonance" size="m" label="MEDIUM"></jt-knob>
+        <jt-knob param="osc1.ring_mix" size="s" label="SMALL"></jt-knob>
+        <jt-knob param="filter.env_amount" size="m" label="BIPOLAR"></jt-knob>
+        <jt-knob param="seq.steps" size="m" label="STEPPED"></jt-knob>
+        <jt-knob param="osc1.feedback_mix" size="m" label="DISABLED" disabled></jt-knob>
+      </div>
+    </section>
+
+    <section class="jt-section">
+      <h2>Faders, buttons, LEDs</h2>
+      <div class="jt-row">
+        <jt-fader param="env_filter.attack" label="LOG"></jt-fader>
+        <jt-fader param="env_filter.attack_curve" label="SEG2"></jt-fader>
+        <jt-fader param="env_filter.sustain" label="DISABLED" disabled></jt-fader>
+        <jt-switch param="lfo2.mod_wheel" label="TOGGLE"></jt-switch>
+        <jt-switch param="perf.mode" mode="cycle" label="CYCLE"></jt-switch>
+        <div class="g-leds">
+          <div class="jt-legend">LED</div>
+          <jt-led></jt-led> <jt-led on></jt-led>
+        </div>
+      </div>
+    </section>
+
+    <section class="jt-section">
+      <h2>Combos and displays</h2>
+      <div class="jt-row">
+        <jt-combo param="filter.obxa_xpander_mode" width="96" label="LONG LIST"></jt-combo>
+        <jt-combo param="reverb.algorithm" width="84" label="SHORT LIST"></jt-combo>
+        <jt-combo param="voice.poly_mode" width="84" label="DISABLED" disabled></jt-combo>
+        <jt-env prefix="env_filter" class="g-env"></jt-env>
+      </div>
+    </section>
+
+    <section class="jt-section g-tokens">
+      <h2>Tokens</h2>
+      <div class="g-swatches"></div>
+      <p class="g-note">
+        Drag knobs/faders vertically (slide sideways while dragging, or Shift, for fine), wheel or arrow keys to step,
+        double-click to reset. <button id="g-remote" class="g-btn">Simulate remote change</button>
+      </p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<!-- ============================================================================
+     panel.html — JT-8000 front panel (v3 layout). Follows the JP-8000 hardware
+     arrangement and the style reference's proportions:
+       top    | brand+voice+glide | OSC 1 | OSC 2 | FILTER | DRIVE | AMP |
+       bottom | LFO 2 | OSC COMMON | LFO | TONE | FX |
+     Real params; mock backend calculates LFO 1/2 movement on screen (O-5 = b).
+     Fixed 1440×490 design canvas scaled to the window (decision 7).
+     ============================================================================ -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JT-8000 panel</title>
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/panel.css">
+  <script type="module" src="js/components/index.js"></script>
+  <script type="module" src="js/panel.js"></script>
+</head>
+<body>
+<div class="stage">
+<div class="canvas jt-panel" id="canvas">
+
+  <!-- ============================ TOP ROW ============================ -->
+  <div class="row row-top">
+
+    <div class="cell-brand">
+      <div class="brand-name">JT<span>·</span>8000</div>
+      <div class="brand-sub">VIRTUAL ANALOG SYNTHESIZER</div>
+      <!-- Patch bar: actions run in the plugin (JtPatchActions). -->
+      <div class="patch-bar">
+        <button class="hw-btn" data-action="init">INIT</button>
+        <button class="hw-btn" data-action="sendall">SEND ALL</button>
+        <button class="hw-btn" data-action="load">LOAD</button>
+        <button class="hw-btn" data-action="save">SAVE</button>
+        <button class="hw-btn wide" data-action="library">LIBRARY</button>
+      </div>
+      <button class="ext-toggle" id="ext-toggle" aria-expanded="false"><jt-led></jt-led> EXTENDED</button>
+    </div>
+
+    <!-- Every top-row section has two tiers of fixed height (tier1 / tier2),
+         so knob rows, fader legends and fader slots line up across the row. -->
+    <section class="jt-section s-osc1">
+      <h2>Osc 1</h2>
+      <div class="tier1">
+        <jt-lcd wave="osc1.wave" detune="osc1.supersaw_detune" patch="A11 Init Patch" class="osc-lcd"></jt-lcd>
+      </div>
+      <div class="tier2 jt-row nowrap spread">
+        <jt-knob param="osc1.pitch_offset" size="m" label="RANGE"></jt-knob>
+        <jt-knob param="osc1.fine_tune" size="m"></jt-knob>
+        <jt-fader param="osc1.supersaw_detune" label="DETUNE"></jt-fader>
+        <jt-fader param="osc1.supersaw_mix" label="MIX"></jt-fader>
+      </div>
+    </section>
+
+    <section class="jt-section s-osc2">
+      <h2>Osc 2</h2>
+      <div class="tier1 jt-row nowrap spread">
+        <jt-knob param="osc2.pitch_offset" size="m" label="RANGE"></jt-knob>
+        <jt-combo param="osc2.wave" width="72" noarrows label="WAVEFORM"></jt-combo>
+      </div>
+      <div class="tier2 jt-row nowrap spread">
+        <jt-knob param="osc2.fine_tune" size="m"></jt-knob>
+        <jt-fader param="osc2.shape_dc" label="PW"></jt-fader>
+        <jt-fader param="osc2.pwm_lfo1_depth" label="PWM"></jt-fader>
+      </div>
+    </section>
+
+    <section class="jt-section s-filter">
+      <h2>Filter</h2>
+      <div class="tier1 jt-row nowrap">
+        <jt-knob param="mix.balance" size="l" label="MIX" ends="OSC1|OSC2"></jt-knob>
+        <span class="jt-vrule"></span>
+        <jt-knob param="filter.key_track" size="m" label="KEY"></jt-knob>
+        <jt-knob param="lfo1.filter_depth" size="m" label="LFO"></jt-knob>
+        <jt-knob param="filter.env_amount" size="m" label="ENV"></jt-knob>
+        <jt-knob param="velocity.filter_sens" size="m" label="VEL"></jt-knob>
+      </div>
+      <div class="tier2 jt-row nowrap spread">
+        <jt-fader param="filter.cutoff"></jt-fader>
+        <jt-fader param="filter.resonance" label="RES"></jt-fader>
+        <div class="stack sel-stack">
+          <jt-switch param="filter.mode" mode="cycle" nobutton cols="2" short="4P|2P|BP|PUSH|XP|XP M" label="TYPE"></jt-switch>
+          <jt-switch param="filter.engine" mode="cycle" nobutton cols="2" label="ENGINE"></jt-switch>
+        </div>
+        <div class="env-block">
+          <svg class="adsr-print" viewBox="0 0 120 14" preserveAspectRatio="none"><path d="M2,13 L22,2 L46,7 L80,7 L118,13"/></svg>
+          <div class="jt-row tight">
+            <jt-fader param="env_filter.attack" label="A"></jt-fader>
+            <jt-fader param="env_filter.decay" label="D"></jt-fader>
+            <jt-fader param="env_filter.sustain" label="S"></jt-fader>
+            <jt-fader param="env_filter.release" label="R"></jt-fader>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="jt-section s-drive">
+      <h2>Drive</h2>
+      <div class="tier1 jt-row"><jt-knob param="filter.drive" size="m" label="FILTER"></jt-knob></div>
+      <div class="tier2 jt-row"><jt-knob param="fx.drive" size="m" label="OUTPUT"></jt-knob></div>
+    </section>
+
+    <section class="jt-section s-amp">
+      <h2>Amp</h2>
+      <div class="tier1 jt-row nowrap spread">
+        <jt-knob param="velocity.amp_sens" size="m" label="VEL"></jt-knob>
+        <jt-knob param="lfo1.amp_depth" size="m" label="LFO"></jt-knob>
+        <jt-knob param="master.volume" size="m" label="VOL"></jt-knob>
+      </div>
+      <div class="tier2 env-block wide">
+        <svg class="adsr-print" viewBox="0 0 120 14" preserveAspectRatio="none"><path d="M2,13 L22,2 L46,7 L80,7 L118,13"/></svg>
+        <div class="jt-row nowrap spread">
+          <jt-fader param="env_amp.attack" label="A"></jt-fader>
+          <jt-fader param="env_amp.decay" label="D"></jt-fader>
+          <jt-fader param="env_amp.sustain" label="S"></jt-fader>
+          <jt-fader param="env_amp.release" label="R"></jt-fader>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============================ BOTTOM ROW ============================ -->
+  <div class="row row-bottom">
+
+    <section class="jt-section s-lfo2">
+      <h2>Mod · LFO 2</h2>
+      <div class="jt-row nowrap">
+        <jt-switch param="lfo2.destination" mode="cycle" nobutton label="ROUTING"></jt-switch>
+        <jt-knob param="lfo2.freq" size="m"></jt-knob>
+        <jt-knob param="lfo2.depth" size="m"></jt-knob>
+      </div>
+    </section>
+
+    <section class="jt-section s-common">
+      <h2>Osc Common</h2>
+      <div class="jt-row nowrap">
+        <div class="stack tight">
+          <jt-switch param="mix.osc_sync" label="SYNC"></jt-switch>
+        </div>
+        <jt-knob param="osc1.ring_mix" size="m" label="RING"></jt-knob>
+        <jt-knob param="mix.cross_mod" size="m" label="X-MOD"></jt-knob>
+        <span class="jt-vrule"></span>
+        <jt-switch param="mix.pitch_mod_dest" mode="cycle" nobutton label="MOD DEST"></jt-switch>
+        <jt-knob param="lfo1.pitch_depth" size="m" label="LFO"></jt-knob>
+        <jt-knob param="env_pitch.depth" size="m" label="ENV"></jt-knob>
+        <div class="env-block">
+          <svg class="adsr-print" viewBox="0 0 60 14" preserveAspectRatio="none"><path d="M2,13 L18,2 L58,13"/></svg>
+          <div class="jt-row tight">
+            <jt-fader param="env_pitch.attack" label="A"></jt-fader>
+            <jt-fader param="env_pitch.decay" label="D"></jt-fader>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="jt-section s-lfo">
+      <h2>LFO</h2>
+      <div class="jt-row nowrap">
+        <jt-switch param="lfo1.waveform" mode="cycle" nobutton cols="2" icons label="WAVEFORM"></jt-switch>
+        <jt-combo param="lfo1.sync" width="56" noarrows label="SYNC"></jt-combo>
+        <jt-knob param="lfo1.freq" size="m"></jt-knob>
+        <jt-knob param="lfo1.delay" size="m" label="FADE"></jt-knob>
+      </div>
+    </section>
+
+    <section class="jt-section s-tone">
+      <h2>Tone</h2>
+      <div class="jt-row nowrap spread">
+        <jt-knob param="fx.bass_gain" size="m"></jt-knob>
+        <jt-knob param="fx.treble_gain" size="m"></jt-knob>
+      </div>
+    </section>
+
+    <section class="jt-section s-fx">
+      <h2>FX</h2>
+      <div class="jt-row nowrap spread">
+        <jt-knob param="fx.mod_mix" size="m" label="CHORUS"></jt-knob>
+        <jt-knob param="fx.delay_mix" size="m" label="DELAY"></jt-knob>
+        <jt-knob param="fx.delay_feedback" size="m" label="FEEDBACK"></jt-knob>
+        <jt-knob param="reverb.mix" size="m" label="REVERB"></jt-knob>
+      </div>
+    </section>
+  </div>
+
+</div>
+</div>
+
+<!-- ============================ EXTENDED PANEL ============================
+     JT-8000 features beyond the JP-8000 front panel (Phase 2, decision D2a):
+     a row of tabs, one page visible at a time. Hidden until EXTENDED is pressed.
+     ARP/SEQ/BASS step grids arrive in the following deliveries. -->
+<div class="stage ext-stage" id="ext-stage" hidden>
+<div class="canvas jt-panel ext" id="ext">
+  <nav class="ext-tabs">
+    <button class="ext-tab" data-page="ARP"><jt-led></jt-led>ARP</button>
+    <button class="ext-tab" data-page="SEQ"><jt-led></jt-led>SEQ</button>
+    <button class="ext-tab" data-page="BASS"><jt-led></jt-led>BASS</button>
+    <button class="ext-tab" data-page="OSC"><jt-led></jt-led>OSC</button>
+    <button class="ext-tab" data-page="MIX"><jt-led></jt-led>MIX</button>
+    <button class="ext-tab" data-page="MOD"><jt-led></jt-led>MOD</button>
+    <button class="ext-tab" data-page="ENV"><jt-led></jt-led>ENV</button>
+    <button class="ext-tab" data-page="FX"><jt-led></jt-led>FX</button>
+    <button class="ext-tab" data-page="REVERB"><jt-led></jt-led>REVERB</button>
+    <button class="ext-tab" data-page="VOICE"><jt-led></jt-led>VOICE</button>
+  </nav>
+    <div class="ext-page" data-page="ARP" hidden>
+      <div class="ext-row">
+      <section class="jt-section">
+        <h2>Arpeggiator</h2>
+        <div class="jt-row nowrap">
+          <jt-switch param="arp.enable" label="ARP"></jt-switch>
+          <jt-switch param="arp.mode" mode="cycle" nobutton cols="2"></jt-switch>
+          <jt-switch param="arp.octaves" label="OCTAVES" mode="cycle" nobutton></jt-switch>
+          <jt-switch param="arp.latch"></jt-switch>
+          <jt-combo param="arp.rate" width="64" noarrows label="RATE"></jt-combo>
+          <jt-knob param="arp.free_hz" size="m" label="FREE HZ"></jt-knob>
+          <jt-knob param="arp.gate_length" size="m"></jt-knob>
+          <jt-knob param="arp.swing" size="m"></jt-knob>
+          <jt-knob param="arp.step_count" size="m"></jt-knob>
+        </div>
+      </section>
+      <section class="jt-section grid-slot">
+        <h2>Pattern</h2>
+        <div class="grid-placeholder">16-step grid (on / accent / ratchet) — next delivery</div>
+      </section>
+      </div>
+    </div>
+    <div class="ext-page" data-page="SEQ" hidden>
+      <div class="ext-row">
+      <section class="jt-section">
+        <h2>Step Sequencer</h2>
+        <div class="jt-row nowrap">
+          <jt-switch param="seq.enable" label="SEQ"></jt-switch>
+          <jt-knob param="seq.steps" size="m"></jt-knob>
+          <jt-combo param="seq.timing_mode" width="64" noarrows label="SYNC"></jt-combo>
+          <jt-knob param="seq.rate" size="m"></jt-knob>
+          <jt-knob param="seq.gate_length" size="m"></jt-knob>
+          <jt-knob param="seq.slide" size="m"></jt-knob>
+          <jt-switch param="seq.direction" label="DIR" mode="cycle" nobutton></jt-switch>
+          <jt-switch param="seq.retrigger"></jt-switch>
+        </div>
+      </section>
+      <section class="jt-section">
+        <h2>Destinations</h2>
+        <div class="jt-row nowrap">
+          <jt-switch param="seq.destination" label="DEST" mode="cycle" nobutton></jt-switch>
+          <jt-knob param="seq.depth" size="m"></jt-knob>
+          <jt-switch param="seq.step_bipolar" label="BIPOLAR"></jt-switch>
+          <jt-switch param="seq.aux_destination" label="AUX DEST" mode="cycle" nobutton cols="2"></jt-switch>
+          <jt-knob param="seq.aux_depth" size="m"></jt-knob>
+          <jt-switch param="seq.aux_bipolar" label="AUX BIP"></jt-switch>
+        </div>
+      </section>
+      <section class="jt-section grid-slot">
+        <h2>Lanes</h2>
+        <div class="grid-placeholder">Main + aux 16-step bar lanes — next delivery</div>
+      </section>
+      </div>
+    </div>
+    <div class="ext-page" data-page="BASS" hidden>
+      <div class="ext-row">
+      <section class="jt-section">
+        <h2>Bass Sequencer</h2>
+        <div class="jt-row nowrap">
+          <jt-switch param="bass.enable" label="BASS" mode="cycle" nobutton></jt-switch>
+          <jt-switch param="bass.latch"></jt-switch>
+          <jt-combo param="bass.timing" width="64" noarrows label="RATE"></jt-combo>
+          <jt-knob param="bass.free_hz" size="m" label="FREE HZ"></jt-knob>
+          <jt-knob param="bass.length" size="m"></jt-knob>
+          <jt-switch param="bass.direction" label="DIR" mode="cycle" nobutton></jt-switch>
+          <jt-combo param="bass.scale" width="72" noarrows label="SCALE"></jt-combo>
+        </div>
+      </section>
+      <section class="jt-section">
+        <h2>Generator</h2>
+        <div class="jt-row nowrap">
+          <jt-knob param="bass.range" size="m"></jt-knob>
+          <jt-knob param="bass.density" size="m"></jt-knob>
+          <jt-knob param="bass.accent" size="m"></jt-knob>
+          <jt-knob param="bass.slide" size="m"></jt-knob>
+          <jt-knob param="bass.octave" size="m"></jt-knob>
+          <jt-knob param="bass.seed" size="m"></jt-knob>
+          <jt-knob param="bass.mutation" size="m"></jt-knob>
+        </div>
+      </section>
+      <section class="jt-section">
+        <h2>Play</h2>
+        <div class="jt-row nowrap">
+          <jt-knob param="bass.gate_length" size="m"></jt-knob>
+          <jt-knob param="bass.slide_time" size="m" label="SLIDE T"></jt-knob>
+          <jt-knob param="bass.accent_amp" size="m"></jt-knob>
+          <jt-knob param="bass.accent_filter" size="m"></jt-knob>
+        </div>
+      </section>
+      <section class="jt-section grid-slot">
+        <h2>Steps</h2>
+        <div class="grid-placeholder">32-step grid (rest / note / accent / slide) — next delivery</div>
+      </section>
+      </div>
+    </div>
+    <div class="ext-page" data-page="OSC" hidden>
+      <div class="ext-row">
+      <section class="jt-section">
+        <h2>Osc 1 +</h2>
+        <div class="jt-row nowrap">
+          <jt-knob param="osc1.detune" size="m"></jt-knob>
+          <jt-knob param="osc1.shape_dc" size="m" label="PW"></jt-knob>
+          <jt-knob param="osc1.pwm_lfo1_depth" size="m" label="PWM"></jt-knob>
+          <jt-knob param="osc1.freq_dc" size="m"></jt-knob>
+          <jt-knob param="osc1.feedback_amount" size="m" label="FB AMT"></jt-knob>
+          <jt-knob param="osc1.feedback_mix" size="m"></jt-knob>
+          <jt-knob param="osc1.jfbk_feedback" size="m" label="JFBK"></jt-knob>
+          <jt-knob param="osc1.arb_bank" size="m" label="ARB BANK"></jt-knob>
+          <jt-knob param="osc1.arb_index" size="m" label="ARB IDX"></jt-knob>
+        </div>
+      </section>
+      <section class="jt-section">
+        <h2>Osc 2 +</h2>
+        <div class="jt-row nowrap">
+          <jt-knob param="osc2.detune" size="m"></jt-knob>
+          <jt-knob param="osc2.supersaw_detune" size="m" label="SS DET"></jt-knob>
+          <jt-knob param="osc2.supersaw_mix" size="m"></jt-knob>
+          <jt-knob param="osc2.freq_dc" size="m"></jt-knob>
+          <jt-knob param="osc2.feedback_amount" size="m" label="FB AMT"></jt-knob>
+          <jt-knob param="osc2.feedback_mix" size="m"></jt-knob>
+          <jt-knob param="osc2.jfbk_feedback" size="m" label="JFBK"></jt-knob>
+          <jt-knob param="osc2.arb_bank" size="m" label="ARB BANK"></jt-knob>
+          <jt-knob param="osc2.arb_index" size="m" label="ARB IDX"></jt-knob>
+        </div>
+      </section>
+      </div>
+    </div>
+    <div class="ext-page" data-page="MIX" hidden>
+      <div class="ext-row">
+      <section class="jt-section">
+        <h2>Mixer</h2>
+        <div class="jt-row nowrap">
+          <jt-knob param="mix.osc1" size="m"></jt-knob>
+          <jt-knob param="mix.osc2" size="m"></jt-knob>
+          <jt-knob param="mix.sub" size="m"></jt-knob>
+          <jt-knob param="mix.noise" size="m"></jt-knob>
+          <jt-knob param="osc2.ring_mix" size="m" label="RING 2"></jt-knob>
+          <jt-switch param="mix.xmod_type" label="XM TYPE" mode="cycle" nobutton></jt-switch>
+          <jt-switch param="mix.pwm_law" label="PWM LAW" mode="cycle" nobutton></jt-switch>
+        </div>
+      </section>
+      <section class="jt-section">
+        <h2>Filter +</h2>
+        <div class="jt-row nowrap">
+          <jt-combo param="filter.va_type" width="80" noarrows></jt-combo>
+          <jt-combo param="filter.obxa_xpander_mode" width="80" noarrows></jt-combo>
+          <jt-knob param="filter.octave_control" size="m"></jt-knob>
+          <jt-knob param="filter.obxa_res_mod_depth" size="m"></jt-knob>
+          <jt-knob param="filter.obxa_multimode" size="m"></jt-knob>
+        </div>
+      </section>
+      </div>
+    </div>
+    <div class="ext-page" data-page="MOD" hidden>
+      <div class="ext-row">
+      <section class="jt-section">
+        <h2>LFO 2</h2>
+        <div class="jt-row nowrap">
+          <jt-switch param="lfo2.waveform" label="WAVEFORM" mode="cycle" nobutton cols="2" icons></jt-switch>
+          <jt-combo param="lfo2.sync" width="56" noarrows label="SYNC"></jt-combo>
+          <jt-knob param="lfo2.delay" size="m" label="FADE"></jt-knob>
+          <jt-knob param="lfo2.pitch_depth" size="m" label="PITCH"></jt-knob>
+          <jt-knob param="lfo2.filter_depth" size="m" label="FILTER"></jt-knob>
+          <jt-knob param="lfo2.pwm_depth" size="m" label="PWM"></jt-knob>
+          <jt-knob param="lfo2.amp_depth" size="m" label="AMP"></jt-knob>
+          <jt-switch param="lfo2.mod_wheel"></jt-switch>
+          <jt-switch param="lfo2.rate_law" label="RATE LAW" mode="cycle" nobutton></jt-switch>
+        </div>
+      </section>
+      <section class="jt-section">
+        <h2>LFO 1 +</h2>
+        <div class="jt-row nowrap">
+          <jt-knob param="lfo1.pwm_depth" size="m" label="PWM"></jt-knob>
+          <jt-switch param="lfo1.rate_law" label="RATE LAW" mode="cycle" nobutton></jt-switch>
+        </div>
+      </section>
+      <section class="jt-section">
+        <h2>Velocity</h2>
+        <div class="jt-row nowrap">
+          <jt-knob param="velocity.env_sens" size="m" label="ENV"></jt-knob>
+        </div>
+      </section>
+      </div>
+    </div>
+    <div class="ext-page" data-page="ENV" hidden>
+      <div class="ext-row">
+      <section class="jt-section">
+        <h2>Pitch Env +</h2>
+        <div class="jt-row nowrap">
+          <jt-fader param="env_pitch.sustain" label="S"></jt-fader>
+          <jt-fader param="env_pitch.release" label="R"></jt-fader>
+          <jt-fader param="env_pitch.attack_curve" label="A SLP"></jt-fader>
+          <jt-fader param="env_pitch.decay_curve" label="D SLP"></jt-fader>
+          <jt-fader param="env_pitch.release_curve" label="R SLP"></jt-fader>
+        </div>
+      </section>
+      <section class="jt-section">
+        <h2>Amp / Filter Slopes</h2>
+        <div class="jt-row nowrap">
+          <jt-fader param="env_amp.attack_curve" label="A ATK"></jt-fader>
+          <jt-fader param="env_amp.decay_curve" label="A DEC"></jt-fader>
+          <jt-fader param="env_amp.release_curve" label="A REL"></jt-fader>
+          <jt-fader param="env_filter.attack_curve" label="F ATK"></jt-fader>
+          <jt-fader param="env_filter.decay_curve" label="F DEC"></jt-fader>
+          <jt-fader param="env_filter.release_curve" label="F REL"></jt-fader>
+        </div>
+      </section>
+      </div>
+    </div>
+    <div class="ext-page" data-page="FX" hidden>
+      <div class="ext-row">
+      <section class="jt-section">
+        <h2>Delay</h2>
+        <div class="jt-row nowrap">
+          <jt-combo param="fx.delay_effect" width="72" noarrows label="TYPE"></jt-combo>
+          <jt-switch param="fx.delay_engine" label="ENGINE" mode="cycle" nobutton></jt-switch>
+          <jt-combo param="fx.delay_sync" width="56" noarrows label="SYNC"></jt-combo>
+          <jt-knob param="fx.delay_time" size="m" label="TIME"></jt-knob>
+          <jt-knob param="fx.delay_tone" size="m" label="TONE"></jt-knob>
+          <jt-knob param="fx.delay_sat" size="m" label="SAT"></jt-knob>
+          <jt-knob param="fx.delay_wow" size="m" label="WOW"></jt-knob>
+          <jt-knob param="fx.delay_flutter" size="m" label="FLUTTER"></jt-knob>
+          <jt-knob param="fx.delay_wow_rate" size="m" label="WOW RATE"></jt-knob>
+        </div>
+      </section>
+      <section class="jt-section">
+        <h2>Chorus</h2>
+        <div class="jt-row nowrap">
+          <jt-combo param="fx.mod_effect" width="80" noarrows label="TYPE"></jt-combo>
+          <jt-knob param="fx.mod_rate" size="m" label="RATE"></jt-knob>
+          <jt-knob param="fx.mod_feedback" size="m" label="FEEDBACK"></jt-knob>
+        </div>
+      </section>
+      <section class="jt-section">
+        <h2>Mix</h2>
+        <div class="jt-row nowrap">
+          <jt-knob param="fx.dry_mix" size="m" label="DRY"></jt-knob>
+          <jt-knob param="fx.jpfx_mix" size="m" label="JPFX"></jt-knob>
+        </div>
+      </section>
+      </div>
+    </div>
+    <div class="ext-page" data-page="REVERB" hidden>
+      <div class="ext-row">
+      <section class="jt-section">
+        <h2>Reverb</h2>
+        <div class="jt-row nowrap">
+          <jt-switch param="reverb.algorithm" label="ALGO" mode="cycle" nobutton></jt-switch>
+          <jt-knob param="reverb.size" size="m"></jt-knob>
+          <jt-knob param="reverb.damp" size="m"></jt-knob>
+          <jt-knob param="reverb.lodamp" size="m"></jt-knob>
+          <jt-knob param="reverb.lowpass" size="m"></jt-knob>
+          <jt-knob param="reverb.hipass" size="m"></jt-knob>
+          <jt-knob param="reverb.shimmer" size="m"></jt-knob>
+          <jt-switch param="reverb.freeze"></jt-switch>
+          <jt-switch param="reverb.bypass"></jt-switch>
+        </div>
+      </section>
+      </div>
+    </div>
+    <div class="ext-page" data-page="VOICE" hidden>
+      <div class="ext-row">
+      <section class="jt-section">
+        <h2>Voice</h2>
+        <div class="jt-row nowrap">
+          <jt-switch param="voice.poly_mode" label="MODE" mode="cycle" nobutton></jt-switch>
+          <jt-knob param="voice.unison_detune" size="m"></jt-knob>
+          <jt-switch param="voice.legato"></jt-switch>
+          <jt-knob param="glide.time" size="m" label="GLIDE"></jt-knob>
+          <jt-switch param="glide.enable" label="GLIDE ON"></jt-switch>
+          <jt-switch param="glide.mode" label="GLIDE MODE" mode="cycle" nobutton></jt-switch>
+          <jt-knob param="voice.bend_range" size="m" label="BEND UP"></jt-knob>
+          <jt-knob param="voice.bend_range_down" size="m" label="BEND DN"></jt-knob>
+          <jt-knob param="voice.amp_level" size="m"></jt-knob>
+          <jt-switch param="voice.env_law" label="ENV LAW" mode="cycle" nobutton></jt-switch>
+        </div>
+      </section>
+      <section class="jt-section">
+        <h2>Performance</h2>
+        <div class="jt-row nowrap">
+          <jt-switch param="perf.mode" label="PERF" mode="cycle" nobutton></jt-switch>
+          <jt-switch param="perf.edit_target" label="EDIT" mode="cycle" nobutton></jt-switch>
+          <jt-combo param="perf.voice_split" width="60" noarrows label="VOICES"></jt-combo>
+          <jt-knob param="perf.split_note" size="m" label="SPLIT"></jt-knob>
+          <jt-knob param="perf.balance" size="m"></jt-knob>
+          <jt-combo param="perf.midi_channel_a" width="44" noarrows label="CH A"></jt-combo>
+          <jt-combo param="perf.midi_channel_b" width="44" noarrows label="CH B"></jt-combo>
+        </div>
+      </section>
+      <section class="jt-section">
+        <h2>Clock / Out</h2>
+        <div class="jt-row nowrap">
+          <jt-switch param="clock.clock_source" label="CLOCK" mode="cycle" nobutton></jt-switch>
+          <jt-knob param="clock.tempo" size="m"></jt-knob>
+          <jt-knob param="master.usb_return_level" size="m" label="USB RTN"></jt-knob>
+          <jt-switch param="arp.enable" label="ARP"></jt-switch>
+        </div>
+      </section>
+      </div>
+    </div>
+</div>
+</div>
+<p class="hint"><a href="gallery.html">Component gallery</a> · Drag up/down · slide sideways while dragging for fine · double-tap resets · ▲▼ on the display change the wave · EXTENDED opens the JT-only controls · LFOs are calculated on screen · on a phone, turn it sideways</p>
+</body>
+</html>

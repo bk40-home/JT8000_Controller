@@ -15,6 +15,9 @@
 #include "PluginProcessor.h"
 #include <vector>   // mono-fallback scratch (Phase J2)
 #include "PluginEditor.h"
+#if JT_UI_WEB
+ #include "JtWebEditor.h"     // web editor (CMake -DJT_UI_WEB=ON)
+#endif
 #include "ParamMapJuce.h"
 #include "SyxProtocol.h"
 #include "JT8000Log.h"
@@ -174,7 +177,16 @@ void JT8000ControllerProcessor::prepareToPlay(double sampleRate, int)
 
 void JT8000ControllerProcessor::setEngineMode(int m)
 {
+    const int prev = _engineMode.load();
     _engineMode.store(juce::jlimit((int)kModeController, (int)kModeBoth, m));
+
+    // Entering an audible mode from Controller: the engine has not been
+    // following the panel (the param tee only runs while it is audible), so
+    // push the full state now — the same SEND ALL a user would press. In Both
+    // mode this also re-sends to the Teensy, which is harmless. Message thread
+    // (the mode combo); the tee queues into the engine inbox for the audio thread.
+    if (prev == kModeController && _engineMode.load() != kModeController)
+        sendBankDump();
     // Note-offs on a mode EXIT are handled on the audio thread via the
     // _engineModePrev edge in processBlock — calling the engine from here
     // (message thread) would break the single-caller contract.
@@ -248,7 +260,11 @@ JT8000ControllerProcessor::createParameterLayout()
 // =============================================================================
 juce::AudioProcessorEditor* JT8000ControllerProcessor::createEditor()
 {
-    return new JT8000ControllerEditor(*this);
+   #if JT_UI_WEB
+    return new jt::JtWebEditor(*this);           // HTML panel in WebView2 (Phase 0b spike)
+   #else
+    return new JT8000ControllerEditor(*this);    // RmlUi panel
+   #endif
 }
 
 bool JT8000ControllerProcessor::isStandaloneMode() const
@@ -471,6 +487,13 @@ void JT8000ControllerProcessor::processBlock(juce::AudioBuffer<float>& buffer,
             _statusWord.store(_engine->statusWord());
             _bassStatusWord.store(_engine->bassStatusWord());
             _statusCount.fetch_add(1, std::memory_order_relaxed);
+
+            // Web UI OUTPUT display: copy the rendered block into the scope
+            // ring — only while an editor wants it (no cost otherwise).
+            if (_scopeTap.isEnabled() && buffer.getNumChannels() >= 1)
+                _scopeTap.push(buffer.getReadPointer(0),
+                               buffer.getNumChannels() >= 2 ? buffer.getReadPointer(1) : nullptr,
+                               n);
         }
     }
 #endif

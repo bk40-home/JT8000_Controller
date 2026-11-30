@@ -98,6 +98,27 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/JtRmlUi.cmake)
 jt_rmlui_prepare()
 
 # ---------------------------------------------------------------------------
+# Web UI (Phase 0b spike) — OPTIONAL, default OFF.
+#
+#   cmake .. -DJT_UI_WEB=ON
+#
+# ON: the editor is jt::JtWebEditor — web/ (HTML/CSS/JS) in a WebView2.
+# OFF: the RmlUi editor, exactly as before; nothing below is built.
+#
+# Needs the Microsoft.Web.WebView2 NuGet package once per machine (JUCE's
+# FindWebView2 looks in %USERPROFILE%\AppData\Local\PackageManagement\NuGet\Packages,
+# or set JUCE_WEBVIEW2_PACKAGE_LOCATION). WebView2 is linked statically, so the
+# plugin needs no DLL beside it; the WebView2 runtime is part of Windows 11.
+# ---------------------------------------------------------------------------
+option(JT_UI_WEB "Use the web (WebView2) editor instead of the RmlUi editor" OFF)
+
+set(JT_WEBVIEW_PLUGIN_ARGS "")
+if(JT_UI_WEB)
+    set(JT_WEBVIEW_PLUGIN_ARGS NEEDS_WEBVIEW2 TRUE)
+    message(STATUS "JT-8000: web editor ENABLED (JT_UI_WEB=ON)")
+endif()
+
+# ---------------------------------------------------------------------------
 # Plugin target
 #
 # IS_MIDI_EFFECT is FALSE — Ableton cannot load MIDI-only VST3 plugins.
@@ -115,6 +136,7 @@ juce_add_plugin(JT8000_Controller
     NEEDS_MIDI_INPUT           TRUE
     NEEDS_MIDI_OUTPUT          TRUE
     IS_MIDI_EFFECT             FALSE
+    ${JT_WEBVIEW_PLUGIN_ARGS}
 )
 
 # ---------------------------------------------------------------------------
@@ -123,6 +145,7 @@ juce_add_plugin(JT8000_Controller
 # ---------------------------------------------------------------------------
 set(JT_APP_SOURCES
     Source/PluginProcessor.cpp
+    Source/JtScopeTap.cpp
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h
@@ -183,11 +206,28 @@ function(jt_wire_target tgt)
     # (the Ableton subcategory corruption, ledgered from Phase D).
     target_compile_definitions(${tgt}
         PRIVATE
-            JUCE_WEB_BROWSER=0
             JUCE_USE_CURL=0
             JUCE_VST3_CAN_REPLACE_VST2=0
             JUCE_DISPLAY_SPLASH_SCREEN=0
     )
+
+    if(JT_UI_WEB)
+        # Web editor: WebView2 browser, statically linked loader, the web/
+        # folder embedded as web.zip (JtWebData), and in Debug the source path
+        # so files are served from disk for live editing (see JtWebEditor.cpp).
+        target_sources(${tgt} PRIVATE Source/JtWebEditor.h Source/JtWebEditor.cpp
+                                     Source/JtPatchActions.h Source/JtPatchActions.cpp)
+        target_compile_definitions(${tgt}
+            PRIVATE
+                JT_UI_WEB=1
+                JUCE_WEB_BROWSER=1
+                JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1
+                "$<$<CONFIG:Debug>:JT_WEB_SOURCE_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/web\">"
+        )
+        target_link_libraries(${tgt} PRIVATE JT8000_Web)
+    else()
+        target_compile_definitions(${tgt} PRIVATE JUCE_WEB_BROWSER=0)
+    endif()
 
     target_link_libraries(${tgt}
         PRIVATE
@@ -209,6 +249,41 @@ function(jt_wire_target tgt)
         target_link_libraries(${tgt} PRIVATE jt_engine)
     endif()
 endfunction()
+
+# ---------------------------------------------------------------------------
+# web/ -> web.zip -> JT8000_Web binary data (JT_UI_WEB only).
+# Zipped at BUILD time with paths kept (js/, css/), so the resource provider
+# can serve "js/params.js" etc. Re-zips whenever a web file changes
+# (CONFIGURE_DEPENDS picks up added/removed files on the next build).
+# ---------------------------------------------------------------------------
+if(JT_UI_WEB)
+    file(GLOB_RECURSE JT_WEB_FILES CONFIGURE_DEPENDS
+        RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/web"
+        "${CMAKE_CURRENT_SOURCE_DIR}/web/*.html"
+        "${CMAKE_CURRENT_SOURCE_DIR}/web/*.css"
+        "${CMAKE_CURRENT_SOURCE_DIR}/web/*.js")
+    list(FILTER JT_WEB_FILES EXCLUDE REGEX "^tools/")     # dev scripts stay out
+
+    set(JT_WEB_DEPS "")
+    foreach(f IN LISTS JT_WEB_FILES)
+        list(APPEND JT_WEB_DEPS "${CMAKE_CURRENT_SOURCE_DIR}/web/${f}")
+    endforeach()
+
+    set(JT_WEB_ZIP "${CMAKE_CURRENT_BINARY_DIR}/web.zip")
+    add_custom_command(
+        OUTPUT  "${JT_WEB_ZIP}"
+        COMMAND ${CMAKE_COMMAND} -E rm -f "${JT_WEB_ZIP}"
+        COMMAND ${CMAKE_COMMAND} -E tar cf "${JT_WEB_ZIP}" --format=zip ${JT_WEB_FILES}
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/web"
+        DEPENDS ${JT_WEB_DEPS}
+        COMMENT "JT-8000: zipping web UI"
+        VERBATIM)
+
+    juce_add_binary_data(JT8000_Web
+        NAMESPACE   JtWebData
+        HEADER_NAME JtWebData.h
+        SOURCES     "${JT_WEB_ZIP}")
+endif()
 
 jt_wire_target(JT8000_Controller)
 

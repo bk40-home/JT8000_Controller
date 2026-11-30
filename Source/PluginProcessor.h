@@ -51,6 +51,7 @@ namespace JtParams { struct Param; }
 #ifndef JT8000_SYNTH_TARGET
  #define JT8000_SYNTH_TARGET 0
 #endif
+#include "JtScopeTap.h"        // output tap for the web UI display (Phase 2 D1a)
 #if JT8000_HAS_ENGINE
  #include "EngineHost.h"
 #endif
@@ -239,6 +240,7 @@ private:
     // mode; grid decision 7b).  [5..1] step, [0] running.  Stays 0 — "not
     // running" — when the engine is silent or not compiled in.
     std::atomic<uint16_t> _bassStatusWord { 0 };
+    jt::JtScopeTap        _scopeTap;          // see scopeTap()
 public:
     uint16_t statusWord()  const { return _statusWord.load(); }
     // 0 ("not running") whenever the engine is not the sound source, so a
@@ -246,6 +248,11 @@ public:
     uint16_t bassStatusWord() const
     { return engineAudible() ? _bassStatusWord.load() : (uint16_t) 0; }
     uint32_t statusCount() const { return _statusCount.load(std::memory_order_relaxed); }
+
+    // Output tap for the web UI's OUTPUT display. Filled on the audio thread
+    // only while an editor has enabled it AND the embedded engine is sounding.
+    jt::JtScopeTap&       scopeTap()       { return _scopeTap; }
+    const jt::JtScopeTap& scopeTap() const { return _scopeTap; }
 
     // Editor-facing engine surface — real when the engine is compiled in,
     // inert stubs otherwise so the editor code needs no #if forest.
