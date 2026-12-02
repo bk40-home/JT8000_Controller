@@ -23,3 +23,8 @@ Thumbs.db
 # Per-machine VS Code settings (local JUCE / engine paths).  The template
 # .vscode/settings.json.example is committed instead.
 .vscode/settings.json
+
+# Git tidy (Kris 2 Dec 2026): build output and caches stay out of git
+/build*/
+__pycache__/
+*.pyc
