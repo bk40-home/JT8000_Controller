@@ -1,0 +1,40 @@
+# GitHub Pages: the JT-8000 panel and LIBRARY as a web page (Kris 2 Dec 2026, juce-ui/web-hosting-proposal-2026-12-02.md
+# H1a). Publishes web/ (without web/tools, the dev scripts) on every push to master that touches it.
+# One-time setting: Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
+# The page: https://bk40-home.github.io/JT8000_Controller/
+name: Pages
+
+on:
+  push:
+    branches: [master]
+    paths: ["web/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:            # (Actions tab -> Pages -> Run workflow: publish by hand)
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:                    # one publish at a time; a newer push replaces a queued one
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: The site = web/, minus the dev tools
+        run: |
+          mkdir -p _site
+          cp -r web/. _site/
+          rm -rf _site/tools
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4
