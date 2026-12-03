@@ -3,14 +3,18 @@
 # web/wasm/jtcore.wasm (H-2): the engine core's conversions for the LIBRARY page (factory bank, JP files), built here
 # from Jteensy8000 master by tools/build_wasm.py (zig c++; not kept in git).
 # One-time setting: Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
+# Publish by hand: Actions -> Pages -> Run workflow.
 # The page: https://bk40-home.github.io/JT8000_Controller/
+#
+# Two jobs, as GitHub's own Pages template (3 Dec: with one job, deploy-pages could not find the artifact the same
+# job had just uploaded): build uploads the site as the "github-pages" artifact, deploy publishes it.
 name: Pages
 
 on:
   push:
     branches: [master]
     paths: ["web/**", "wasm/**", "tools/build_wasm.py", ".github/workflows/pages.yml"]
-  workflow_dispatch:            # (Actions tab -> Pages -> Run workflow: publish by hand)
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,33 +26,40 @@ concurrency:                    # one publish at a time; a newer push replaces a
   cancel-in-progress: true
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: The site = web/, minus the dev tools
         run: |
           mkdir -p _site
           cp -r web/. _site/
           rm -rf _site/tools
       - name: The engine (Jteensy8000 master)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: bk40-home/Jteensy8000
           path: _engine
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: The engine core as WebAssembly (H-2)
         run: |
           pip install ziglang
           python tools/build_wasm.py --engine _engine --out _site/wasm/jtcore.wasm
+      - name: What will be published
+        run: find _site -type f | sort | head -60 && du -sh _site
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v4
