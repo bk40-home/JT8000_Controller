@@ -5,7 +5,8 @@
 // A backend moves them to wherever the synth lives:
 //   mock    — browser only, values held in memory (design work, gallery)
 //   juce    — inside the plugin WebView (juce.js, Phase 0b)
-//   webmidi — Chrome/Edge to the Teensy over NRPN (later, O-3)
+//   webmidi — a web page (GitHub Pages, H-1): Chrome/Edge to the Teensy over
+//             NRPN and SysEx (webmidi.js). ?mock in the URL keeps the mock.
 //
 // Controls never know which backend is active. They call:
 //   bridge.get(key)                  -> norm
@@ -17,16 +18,18 @@
 //   bridge.subscribeMod(key, fn)     -> fn(offset) live modulation, offset in norm units
 //                                       (-1..1, 0 = none). Display only — never saved.
 //   bridge.sendNote(n, v)            -> computer-keyboard note on (v 1..127) / off (v 0)
-//   bridge.action(name)              -> plugin action: init | load | save | sendall | library
+//   bridge.action(name, args)        -> plugin action: init | load | save | sendall | library,
+//                                       prog+ | prog- | names | write {slot, name} (patch store)
 //   bridge.onScope(fn)               -> fn(points|null) output scope from the plugin (D1a)
 //   bridge.onInfo(fn)                -> fn(info) non-parameter state from the backend,
-//                                       e.g. { patch: "name" }. Called with the latest at once.
+//                                       e.g. { patch, slot, names[64], link }. Called with the latest at once.
 // `source` is "ui" for our own edits and "remote" for host/Teensy changes, so a
 // control being dragged can ignore its own echo.
 // =============================================================================
 import { allParams, defaultNorm, hasParam } from "../params.js";
 import { MockBackend } from "./mock.js";
 import { JuceBackend } from "./juce.js";
+import { WebMidiBackend } from "./webmidi.js";
 
 export class Bridge {
   /** @param backend object with connect(onRemote, onMod, onInfo), send(key, norm),
@@ -64,9 +67,10 @@ export class Bridge {
     this._backend.note?.(note, velocity);
   }
 
-  /** Patch bar / page actions handled by the plugin ("init", "load", ...). */
-  action(name) {
-    this._backend.action?.(name);
+  /** Patch bar / page actions handled by the plugin ("init", "load", ...).
+   *  `args` travel with it (WRITE: { slot, name }). */
+  action(name, args = {}) {
+    this._backend.action?.(name, args);
   }
 
   /** Output scope frames from the plugin: fn(points[] | null). */
@@ -169,10 +173,13 @@ export class Bridge {
 
 // -----------------------------------------------------------------------------
 // Backend selection. The plugin page sets window.__JUCE__ (JUCE 8 native
-// integration), so its presence will pick the JUCE backend. Anything else: mock.
+// integration), so its presence picks the JUCE backend; a browser with Web MIDI
+// gets the Web MIDI backend (H-1); anything else, or ?mock in the URL: mock.
 // -----------------------------------------------------------------------------
 function pickBackend() {
-  return JuceBackend.available() ? new JuceBackend() : new MockBackend();
+  if (JuceBackend.available()) return new JuceBackend();
+  if (!new URLSearchParams(location.search).has("mock") && WebMidiBackend.available()) return new WebMidiBackend();
+  return new MockBackend();
 }
 
 /** The single shared bridge instance used by every component. */

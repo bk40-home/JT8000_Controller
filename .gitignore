@@ -28,3 +28,4 @@ Thumbs.db
 /build*/
 __pycache__/
 *.pyc
+web/wasm/

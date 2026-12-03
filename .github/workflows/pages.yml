@@ -1,5 +1,7 @@
 # GitHub Pages: the JT-8000 panel and LIBRARY as a web page (Kris 2 Dec 2026, juce-ui/web-hosting-proposal-2026-12-02.md
-# H1a). Publishes web/ (without web/tools, the dev scripts) on every push to master that touches it.
+# H1a). Publishes web/ (without web/tools, the dev scripts) on every push to master that touches it, plus
+# web/wasm/jtcore.wasm (H-2): the engine core's conversions for the LIBRARY page (factory bank, JP files), built here
+# from Jteensy8000 master by tools/build_wasm.py (zig c++; not kept in git).
 # One-time setting: Settings -> Pages -> Build and deployment -> Source: GitHub Actions.
 # The page: https://bk40-home.github.io/JT8000_Controller/
 name: Pages
@@ -7,7 +9,7 @@ name: Pages
 on:
   push:
     branches: [master]
-    paths: ["web/**", ".github/workflows/pages.yml"]
+    paths: ["web/**", "wasm/**", "tools/build_wasm.py", ".github/workflows/pages.yml"]
   workflow_dispatch:            # (Actions tab -> Pages -> Run workflow: publish by hand)
 
 permissions:
@@ -32,6 +34,18 @@ jobs:
           mkdir -p _site
           cp -r web/. _site/
           rm -rf _site/tools
+      - name: The engine (Jteensy8000 master)
+        uses: actions/checkout@v4
+        with:
+          repository: bk40-home/Jteensy8000
+          path: _engine
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The engine core as WebAssembly (H-2)
+        run: |
+          pip install ziglang
+          python tools/build_wasm.py --engine _engine --out _site/wasm/jtcore.wasm
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
