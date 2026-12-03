@@ -8,3 +8,4 @@ import "./jt-switch.js";
 import "./jt-combo.js";
 import "./jt-lcd.js";
 import "./jt-env.js";
+import "./jt-write.js";

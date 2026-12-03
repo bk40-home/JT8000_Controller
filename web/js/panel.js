@@ -57,8 +57,16 @@ try { savedPage = localStorage.getItem("jt.extPage"); } catch {}
 showPage(savedPage ?? "ARP");
 
 // Patch bar buttons -> plugin actions (no-ops in the browser mock).
+// LIBRARY (Library L1) is a page of its own: web/library.html (fm1-kit's library
+// page with the JT adapter); its PANEL button comes back here.
 document.querySelectorAll(".patch-bar [data-action]").forEach((b) =>
-  b.addEventListener("click", () => bridge.action(b.dataset.action)));
+  b.addEventListener("click", () => {
+    if (b.dataset.action === "library") { location.href = "library.html"; return; }
+    bridge.action(b.dataset.action);
+  }));
+// WRITE opens the slot list on the page (patch store Phase 3a, P5).
+document.querySelector('.patch-bar [data-ui="write"]')?.addEventListener("click", () =>
+  document.querySelector("jt-write")?.open());
 
 // EXTENDED button: show/hide the JT-only controls below the main panel.
 extBtn.addEventListener("click", () => {

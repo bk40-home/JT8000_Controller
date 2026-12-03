@@ -245,3 +245,66 @@ jt-env { display: block; }
 .adsr-print { display: block; width: calc(100% - 8px); height: 14px; margin: 0 4px -2px; }
 .adsr-print path { fill: none; stroke: var(--print); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .adsr-print text { fill: var(--print); font: 700 9px var(--font-print); }
+
+/* =============================================================================
+   jt-write — WRITE: the 64 slots (patch store Phase 3a, P5). An overlay on the
+   window (not the scaled canvas), so it stays readable at any window size.
+   ============================================================================= */
+jt-write[hidden] { display: none; }
+jt-write { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; }
+.jw-back { position: absolute; inset: 0; background: rgba(4, 6, 10, 0.72); }
+.jw-box {
+  position: relative; width: min(860px, 94vw); max-height: 92vh; display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 16px; border-radius: 3px; background: linear-gradient(180deg, var(--panel-hi), var(--panel-lo));
+  box-shadow: 0 0 0 var(--border-w) var(--panel-line), 0 18px 50px rgba(0,0,0,0.6);
+}
+.jw-title {
+  align-self: flex-start; margin: 0; padding: 4px 14px 3px; background: var(--tab); color: var(--tab-ink);
+  font: 800 11px/1 var(--font-print); letter-spacing: 0.16em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 8px 100%);
+}
+.jw-name { display: flex; align-items: center; gap: 10px; font: 700 10px/1 var(--font-print); letter-spacing: 0.08em; color: var(--print); }
+.jw-name input {
+  width: 17ch; padding: 6px 8px; border: 0; border-radius: 2px; outline: none;
+  background: var(--lcd-glass); color: var(--lcd-ink); font: 600 13px/1 var(--font-lcd); letter-spacing: 0.08em;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,0.8), 0 0 0 1.5px #07080a;
+}
+.jw-name input:focus { box-shadow: inset 0 1px 3px rgba(0,0,0,0.8), 0 0 0 1.5px var(--value); }
+.jw-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; overflow-y: auto; padding: 2px;
+  background: var(--lcd-glass); border-radius: 2px; box-shadow: inset 0 1px 4px rgba(0,0,0,0.9);
+}
+.jw-slot {
+  display: flex; gap: 8px; align-items: baseline; padding: 5px 7px; border: 0; border-radius: 2px; cursor: pointer;
+  background: transparent; color: var(--lcd-ink); text-align: left; font: 500 11px/1.1 var(--font-lcd); letter-spacing: 0.04em;
+  white-space: nowrap; overflow: hidden;
+}
+.jw-slot b { color: var(--lcd-dim); font-weight: 700; min-width: 2ch; }
+.jw-slot span { overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+.jw-slot:hover { background: rgba(57, 208, 230, 0.10); }
+.jw-slot.cur b { color: var(--tab-ink); }
+.jw-slot.sel { background: rgba(57, 208, 230, 0.22); box-shadow: inset 0 0 0 1px var(--value); }
+.jw-foot { display: flex; align-items: center; gap: 8px; }
+.jw-msg { flex: 1; font: 700 10px/1.2 var(--font-print); letter-spacing: 0.06em; color: var(--tab-ink); }
+.jw-foot .hw-btn { min-width: 84px; padding: 8px 12px; }
+.jw-foot .hw-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* ---- Web MIDI strip (GitHub Pages, H-1: js/bridge/webmidi.js) ----------------
+   The plugin's native strip, in HTML: MIDI ports, CONNECT, what happened. */
+.wm-strip {
+  display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px;
+  background: var(--tab); color: var(--print-dim); border-bottom: 1px solid var(--panel-line);
+  font: 700 11px/1 var(--font-print); letter-spacing: 0.06em;
+}
+.wm-strip .wm-title { color: var(--tab-ink); letter-spacing: 0.14em; }
+.wm-strip label { display: flex; align-items: center; gap: 6px; }
+.wm-strip select {
+  max-width: 220px; padding: 3px 6px; border: 1px solid var(--panel-line); border-radius: 2px;
+  background: #05080c; color: var(--print); font: 600 12px/1.2 var(--font-print);
+}
+.wm-strip .wm-conn {
+  padding: 5px 12px; border: 0; border-radius: 2px; cursor: pointer;
+  background: var(--tab-ink); color: var(--tab); font: 800 11px/1 var(--font-print); letter-spacing: 0.08em;
+}
+.wm-strip .wm-status { color: var(--print); font-weight: 600; letter-spacing: 0.02em; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; min-width: 0; }

@@ -9,10 +9,12 @@
 //            patch (osc 1 + osc 2 by the mix balance, softened by the cutoff).
 //   OSC 1/2  touching an oscillator control flips the screen to that osc's
 //            waveform, full width; it returns to OUTPUT HOLD_MS after the last
-//            touch. ▲ / ▼ (and the wheel) are the PATCH selector, except while
-//            OSC 1 is being edited, when they step OSC 1's wave.
+//            touch. ▲ / ▼ (and the wheel) are the PATCH selector (the Teensy's
+//            64 slots, patch store Phase 3a), except while OSC 1 is being
+//            edited, when they step OSC 1's wave.
 // The touched control's name and value (with a bar for continuous values)
-// sit along the bottom; mode + patch top-left; wave names top-right.
+// sit along the bottom; mode + slot number + patch name top-left; wave names
+// top-right.
 //
 // Cost: one canvas, ≤ 256 line segments per frame; the loop pauses while the
 // element is off-screen (IntersectionObserver).
@@ -82,8 +84,8 @@ export class JtLcd extends HTMLElement {
           <div class="lcd-bar"><i></i></div>
         </div>
         <div class="lcd-arrows">
-          <button data-d="1" aria-label="Next wave">▲</button>
-          <button data-d="-1" aria-label="Previous wave">▼</button>
+          <button data-d="1" aria-label="Next patch">▲</button>
+          <button data-d="-1" aria-label="Previous patch">▼</button>
         </div>
       </div>`;
     this._cv = this.querySelector("canvas");
@@ -103,12 +105,15 @@ export class JtLcd extends HTMLElement {
     this._gain = 1;               // smoothed auto-gain for the scope
 
     // ▲▼ / wheel: while editing OSC 1 they step OSC 1's wave; otherwise they
-    // are the patch selector (Kris 27 Nov). Patch select needs the engine's
-    // performance store — planned (see juce-ui/web-ui-patch-store proposal);
-    // until then it says so instead of doing something else.
+    // are the patch selector (Kris 27 Nov): a Program Change to the Teensy,
+    // whose slots the plugin then reads back into the panel (Phase 3a, P2/P4).
     const step = (d) => {
       if (this._view !== "osc1") {
-        this.showText("PATCH SELECT", d > 0 ? "NEXT ▸ (soon)" : "◂ PREV (soon)");
+        if (this._info?.link === "none") {
+          this.showText("PATCH SELECT", "NO TEENSY");
+          return;
+        }
+        bridge.action(d > 0 ? "prog+" : "prog-");
         return;
       }
       const key = OSCS.osc1.wave;
@@ -133,9 +138,11 @@ export class JtLcd extends HTMLElement {
     // Short messages from elsewhere (keyboard octave / velocity).
     this._onMsg = (e) => this.showText(e.detail.name, e.detail.value);
     document.addEventListener("jt-lcd-message", this._onMsg);
-    // Patch name from the plugin.
+    // Slot number and patch name from the plugin ("05 PLUCK 05").
     this._unsubInfo = bridge.onInfo((info) => {
-      if (info.patch) this.querySelector(".lcd-patch").textContent = info.patch;
+      this._info = info;
+      const slot = info.slot >= 0 ? String(info.slot + 1).padStart(2, "0") + " " : "";
+      if (info.patch || slot) this.querySelector(".lcd-patch").textContent = slot + (info.patch ?? "");
     });
     // Real output from the plugin (null = engine stopped sounding).
     this._unsubScope = bridge.onScope((pts) => {

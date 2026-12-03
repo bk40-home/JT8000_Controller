@@ -13,6 +13,7 @@
  */
 
 #include "PluginProcessor.h"
+#include "JtPatchLink.h"
 #include <vector>   // mono-fallback scratch (Phase J2)
 #include "PluginEditor.h"
 #if JT_UI_WEB
@@ -159,6 +160,9 @@ JT8000ControllerProcessor::JT8000ControllerProcessor()
     // nobody misses and buy a lifecycle race nobody wants.
     _engine = std::make_unique<EngineHost>();
 #endif
+
+    // Patch store (Phase 3a): inert until a Teensy output is chosen.
+    _patchLink = std::make_unique<jt::JtPatchLink>(*this);
 }
 
 #if JT8000_HAS_ENGINE
@@ -197,6 +201,8 @@ void JT8000ControllerProcessor::prepareToPlay(double sampleRate, int) { _kbColle
 
 JT8000ControllerProcessor::~JT8000ControllerProcessor()
 {
+    _patchLink.reset();   // closes its input before anything it calls goes away
+
     for (int i = 0; i < JtParams::kNumParams; ++i)
         apvts.removeParameterListener(JtParams::kParams[i].juceId, this);
 
@@ -1202,6 +1208,15 @@ void JT8000ControllerProcessor::requestLayerSync()
     // so every control on screen belongs to the layer we just left.  Pull the
     // new target's values; the inbound filter drops the tail of any dump still
     // in flight for the old one, because it no longer matches inboundLayer().
+    //
+    // Patch store (Phase 3a, P2a): when the Teensy's input is heard, ask it for
+    // what plays as a JTF1 instead — every parameter at full resolution, where
+    // the NRPN resync brings back only the 139 v1-mapped ones at 7 bits.
+    if (_patchLink != nullptr && _patchLink->canFollow())
+    {
+        _patchLink->requestLiveImage();
+        return;
+    }
     requestResync();
 }
 
@@ -1235,21 +1250,28 @@ void JT8000ControllerProcessor::sendPitchWheel(int channel, int value)
 // =============================================================================
 void JT8000ControllerProcessor::setMidiOutput(std::unique_ptr<juce::MidiOutput> output)
 {
-    const juce::ScopedLock sl(midiOutLock);
-    if (output != nullptr)
+    // Patch store (Phase 3a, P1): the link pairs the input of the same name.
+    // Told after the lock below is released (it opens a MIDI input).
+    const juce::String outName = (output != nullptr) ? output->getName() : juce::String();
     {
-        directMidiOutId = output->getIdentifier();   // remember which device is
-                                                      // the Teensy, so the input
-                                                      // router can mark it
-                                                      // listen-only (Auto rule).
-        JT8000Log::write("[Processor] directMidiOut set: " + output->getName());
+        const juce::ScopedLock sl(midiOutLock);
+        if (output != nullptr)
+        {
+            directMidiOutId = output->getIdentifier();   // remember which device is
+                                                          // the Teensy, so the input
+                                                          // router can mark it
+                                                          // listen-only (Auto rule).
+            JT8000Log::write("[Processor] directMidiOut set: " + output->getName());
+        }
+        else
+        {
+            directMidiOutId.clear();
+            JT8000Log::write("[Processor] directMidiOut cleared");
+        }
+        directMidiOut = std::move(output);
     }
-    else
-    {
-        directMidiOutId.clear();
-        JT8000Log::write("[Processor] directMidiOut cleared");
-    }
-    directMidiOut = std::move(output);
+    if (_patchLink != nullptr)
+        _patchLink->outputChanged(outName);
 }
 
 // =============================================================================
@@ -1376,8 +1398,7 @@ void JT8000ControllerProcessor::forwardToTeensy(const juce::MidiMessage& msg)
 // Reading directMidiOutId here takes midiOutLock briefly; MIDI callbacks are
 // not the audio thread, so this is safe.
 // =============================================================================
-void JT8000ControllerProcessor::handleIncomingMidiMessage(juce::MidiInput* source,
-                                                          const juce::MidiMessage& msg)
+void JT8000ControllerProcessor::teeToEngine(const juce::MidiMessage& msg)
 {
 #if JT8000_HAS_ENGINE
     // Phase J2: every performance/param message also feeds the embedded
@@ -1388,7 +1409,15 @@ void JT8000ControllerProcessor::handleIncomingMidiMessage(juce::MidiInput* sourc
     if (engineAudible() && _inboxReady.load() && ! msg.isSysEx())
         _engineInbox.addMessageToQueue(
             juce::MidiMessage(msg, juce::Time::getMillisecondCounterHiRes() * 0.001));
+#else
+    juce::ignoreUnused(msg);
 #endif
+}
+
+void JT8000ControllerProcessor::handleIncomingMidiMessage(juce::MidiInput* source,
+                                                          const juce::MidiMessage& msg)
+{
+    teeToEngine(msg);
 
     // Determine role: is this message from the Teensy (listen-only) device?
     bool fromTeensy = false;
@@ -1397,6 +1426,33 @@ void JT8000ControllerProcessor::handleIncomingMidiMessage(juce::MidiInput* sourc
         fromTeensy = (source != nullptr)
                   && directMidiOutId.isNotEmpty()
                   && (source->getIdentifier() == directMidiOutId);
+    }
+    routeIncomingMidi(msg, fromTeensy);
+}
+
+// Patch store (Phase 3a): the patch link's own paired input lands here — it IS
+// the Teensy, whatever its device id looks like next to the output's.
+void JT8000ControllerProcessor::onTeensyInput(const juce::MidiMessage& msg)
+{
+    teeToEngine(msg);
+    routeIncomingMidi(msg, true);
+}
+
+void JT8000ControllerProcessor::routeIncomingMidi(const juce::MidiMessage& msg, bool fromTeensy)
+{
+    // Patch store (Phase 3a): the slot protocol's replies (JP-8080 DT1 0x41,
+    // the Universal identity reply 0x7E) and a Program Change the Teensy passes
+    // on go to the patch link — not to the legacy SysEx parser below, and never
+    // forwarded.
+    if (fromTeensy && _patchLink != nullptr)
+    {
+        const bool slotSysEx = msg.isSysEx() && msg.getSysExDataSize() > 0
+                            && (msg.getSysExData()[0] == 0x41 || msg.getSysExData()[0] == 0x7E);
+        if (slotSysEx || msg.isProgramChange())
+        {
+            _patchLink->receive(msg);
+            return;
+        }
     }
 
     if (msg.isController())

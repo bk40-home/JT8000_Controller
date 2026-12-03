@@ -20,10 +20,17 @@
  *                 { t:"end",   k }          end of the gesture
  *                 { t:"note",  n, v }       computer-keyboard note (standalone), v 0 = off
  *                 { t:"action", a }         patch bar: init | load | save | sendall | library
+ *                 { t:"action", a:"prog+" | "prog-" }       patch select (Phase 3a, P4)
+ *                 { t:"action", a:"write", slot, name }     store what plays (P5)
+ *                 { t:"action", a:"names" }                 re-read the slot names (P3)
  *   C++ -> JS   event "jtValues"  { key: norm, ... }  changed params only,
  *               batched by a 30 Hz timer, own echoes suppressed.
  *               event "jtInfo"    { patch, standalone }  patch name for the LCD,
- *                                 and whether keyboard note entry is allowed.
+ *                                 and whether keyboard note entry is allowed;
+ *                                 plus (patch store, Phase 3a) slot (0..63, -1
+ *                                 unknown), names [64] once read, link: "ok" |
+ *                                 "busy" (Teensy input held elsewhere) | "none"
+ *                                 (no Teensy output, or Sound mode).
  *               event "jtScope"   { p:[256 floats] } trigger-aligned output of the
  *                                 embedded engine (30 Hz, only while it sounds);
  *                                 { p:null } once when it stops (page shows PREVIEW).
@@ -55,7 +62,7 @@
 #include <vector>
 
 class JT8000ControllerProcessor;
-namespace jt { class JtPatchActions; }
+namespace jt { class JtPatchActions; class JtLibraryHost; }
 
 namespace jt
 {
@@ -96,6 +103,21 @@ private:
     /* Sends "jtInfo" (patch name, standalone flag) — after ready and after any
      * patch-bar action that changes the patch. */
     void sendInfo();
+
+    // ---- LIBRARY view (Library L1) ------------------------------------------
+    /* One {t:"lib", op, id, ...} event from web/library.html: "hello" (the page
+     * is up: the library view), "send" (raw SysEx to the Teensy), "state" (is
+     * the Teensy there), "factory" / "jp" (JtLibraryHost). Replies go back as
+     * "jtLib" {id, ...}; the Teensy's SysEx as "jtMidi" {b: [...]}. */
+    void handleLibrary(const juce::var& payload);
+    void replyLibrary(const juce::var& id, juce::DynamicObject* body);
+
+    /* PANEL <-> LIBRARY: the panel keeps its design aspect; the library is
+     * resized freely (taller: two banks and the parts strip) and its size is
+     * kept for the next visit this session. The Teensy link goes quiet while
+     * the library owns the wire. */
+    void enterView(bool library);
+    int  channelA() const;                   // perf.midi_channel_a as 1..16
 
     // ---- Parameters -----------------------------------------------------------
     /* Index into _params for a dotted key, or -1 if unknown. */
@@ -143,6 +165,8 @@ private:
     std::vector<bool>                            _gestureOpen;
 
     bool _pageReady = false;
+    bool _libraryView = false;               // web/library.html is the page shown
+    juce::Rectangle<int> _librarySize;       // its size last time (empty: none yet)
     bool _notesSent = false;                 // keyboard notes played: allNotesOff on close
 
     juce::ComboBox   _midiOutSelector;
@@ -153,6 +177,9 @@ private:
 
     /* Patch bar actions; owns the native library browser while it is open. */
     std::unique_ptr<JtPatchActions> _patch;
+
+    /* Library L1: the factory bank and JP conversion for the LIBRARY page. */
+    std::unique_ptr<JtLibraryHost> _library;
 
     /* Declared last so it is destroyed first: its callbacks capture `this`. */
     std::unique_ptr<juce::WebBrowserComponent> _web;

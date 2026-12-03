@@ -6,8 +6,10 @@
 //                      { t:"ready" }  { t:"begin", k }  { t:"set", k, v }  { t:"end", k }
 //                      { t:"note", n, v }   computer-keyboard note, v = 0 is note-off
 //                      { t:"action", a }    patch bar: init | load | save | sendall | library
+//                      { t:"action", a:"prog+"|"prog-"|"names" }   patch select / names (Phase 3a)
+//                      { t:"action", a:"write", slot, name }      store what plays (Phase 3a)
 //   plugin -> page   event "jtValues"  { key: norm, ... }   changed params (30 Hz max)
-//                    event "jtInfo"    { patch: "name", standalone: bool }
+//                    event "jtInfo"    { patch, standalone, slot, names[64], link }
 //                    event "jtScope"   { p: [256 floats] | null }  engine output for the display
 // Values are normalised 0..1, keys are the dotted params.yaml keys.
 //
@@ -49,8 +51,8 @@ export class JuceBackend {
     this._be.emitEvent("jt", { t: "set", k: key, v: norm });
   }
 
-  action(a) {
-    this._be.emitEvent("jt", { t: "action", a });
+  action(a, args = {}) {
+    this._be.emitEvent("jt", { t: "action", a, ...args });
   }
 
   note(n, v) {

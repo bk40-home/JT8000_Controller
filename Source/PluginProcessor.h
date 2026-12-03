@@ -52,6 +52,7 @@ namespace JtParams { struct Param; }
  #define JT8000_SYNTH_TARGET 0
 #endif
 #include "JtScopeTap.h"        // output tap for the web UI display (Phase 2 D1a)
+#include "JtPatchLink.h"       // the Teensy's 64 performances (patch store Phase 3a)
 #if JT8000_HAS_ENGINE
  #include "EngineHost.h"
 #endif
@@ -332,6 +333,12 @@ public:
     // no direct device is open.
     void forwardToTeensy(const juce::MidiMessage& msg);
 
+    /* Patch store (Phase 3a): the link to the Teensy's 64 performances
+     * (select, names, WRITE, the panel following the Teensy), and the entry
+     * its paired MIDI input uses — the same routing as any Teensy input. */
+    jt::JtPatchLink* patchLink() const { return _patchLink.get(); }
+    void onTeensyInput(const juce::MidiMessage& msg);
+
     // =========================================================================
     // Echo suppression — public so JP8000SyxImporter can guard the BANK_DUMP
     // construction phase. Set true around bulk APVTS writes; the parameterChanged
@@ -412,6 +419,14 @@ private:
     // whose performance MIDI is forwarded to the Teensy.
     juce::OwnedArray<juce::MidiInput> midiInputDevices;
     juce::CriticalSection midiInLock;
+    /* Input routing, split so the patch link's own input can use it: tee to
+     * the embedded engine, then route by source (Teensy listen-only or a
+     * controller). */
+    void teeToEngine(const juce::MidiMessage& msg);
+    void routeIncomingMidi(const juce::MidiMessage& msg, bool fromTeensy);
+
+    std::unique_ptr<jt::JtPatchLink> _patchLink;   // made in the ctor, reset first in the dtor
+
     void handleIncomingMidiMessage(juce::MidiInput* source,
                                    const juce::MidiMessage& msg) override;
 

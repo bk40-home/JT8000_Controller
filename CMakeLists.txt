@@ -63,7 +63,8 @@ if(JT_ENGINE_DIR)
     # this project forbids.  CONFIGURE_DEPENDS re-globs when files change.
     file(GLOB JT_ENGINE_SOURCES CONFIGURE_DEPENDS
         "${JT_ENGINE_DIR}/src/core/*.cpp"
-        "${JT_ENGINE_DIR}/src/core/dsp/*.cpp")
+        "${JT_ENGINE_DIR}/src/core/dsp/*.cpp"
+        "${JT_ENGINE_DIR}/src/gen/*.cpp")      # FactoryBank (library L1: the factory as the Teensy builds it)
 
     add_library(jt_engine STATIC ${JT_ENGINE_SOURCES} Source/EngineHost.cpp)
     target_include_directories(jt_engine PUBLIC
@@ -146,6 +147,9 @@ juce_add_plugin(JT8000_Controller
 set(JT_APP_SOURCES
     Source/PluginProcessor.cpp
     Source/JtScopeTap.cpp
+    Source/JtPatchLink.h
+    Source/JtPatchLink.cpp      # patch store Phase 3a: the Teensy's 64 performances
+    Source/JtLibraryHost.cpp    # library L1: factory bank + JP conversion for web/library.html
     Source/PluginProcessor.h
     Source/PluginEditor.cpp
     Source/PluginEditor.h
